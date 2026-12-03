@@ -1016,7 +1016,7 @@ async function boot() {
       : noBilling;
   // the iOS app with its App Store purchase off: no locks, no fold, no offer; the free part is the app
   if (isNativeApp() && !storePurchaseAllowed(window)) enterFreeOnly();
-  unlock = createUnlock({ billing, cache: billing.kind === 'code' ? NO_CACHE : store.fullCache });
+  unlock = createUnlock({ billing, cache: billing.kind === 'code' ? NO_CACHE : store.fullCache, alwaysOwned: !isNativeApp() });
   unlock.onChange(() => {
     if ($('#screen-settings').classList.contains('active')) renderSettings();
   });

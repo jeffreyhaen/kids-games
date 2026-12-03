@@ -123,8 +123,9 @@ export function withCodeEntry(store, code) {
  *   kind: 'store' (the app), 'code' (the website), 'none'.
  * cache: { get() -> boolean, set(boolean) } (the app passes its localStorage wrapper).
  */
-export function createUnlock({ billing = noBilling, cache = { get: () => false, set() {} } } = {}) {
-  let owned = billing.available ? !!cache.get() : false;
+export function createUnlock({ billing = noBilling, cache = { get: () => false, set() {} }, alwaysOwned = false } = {}) {
+  if (alwaysOwned) billing = noBilling;
+  let owned = alwaysOwned || (billing.available && !!cache.get());
   const listeners = new Set();
   const set = (value) => {
     const next = !!value;
