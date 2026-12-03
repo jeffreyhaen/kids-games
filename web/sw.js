@@ -2,6 +2,8 @@
 // VERSION is a hash of every file in ASSETS, written by `npm run stamp` (tools/stamp-sw.mjs).
 // `npm test` fails when it does not match, so a release cannot leave players on an old build.
 const VERSION = 'bubbels-1fcf160e33';
+const CACHE_PREFIX = `bubbels:${encodeURIComponent(self.registration.scope)}:`;
+const CACHE_NAME = CACHE_PREFIX + VERSION;
 const ASSETS = [
   './',
   'index.html',
@@ -355,7 +357,7 @@ const ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
-      .open(VERSION)
+      .open(CACHE_NAME)
       .then((c) => c.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting()),
   );
@@ -410,10 +412,15 @@ function tellOrReload(client) {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      const old = (await caches.keys()).filter((k) => k !== VERSION);
+      const names = await caches.keys();
+      const old = names.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME);
+      const legacy = !old.length && (await Promise.all(
+        names.filter((k) => /^bubbels-[a-f0-9]{10}$/.test(k))
+          .map((cacheName) => caches.match(self.registration.scope, { cacheName })),
+      )).some(Boolean);
       await Promise.all(old.map((k) => caches.delete(k)));
       await self.clients.claim();
-      if (!old.length) return; // the first install: the open page already runs this version
+      if (!old.length && !legacy) return; // the first install: the open page already runs this version
       setTimeout(() => {
         self.clients
           .matchAll({ type: 'window' })
@@ -428,16 +435,12 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(
-      (hit) =>
-        hit ||
-        fetch(req).then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(VERSION).then((c) => c.put(req, copy));
-          }
-          return res;
-        }),
-    ),
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const hit = await cache.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    }),
   );
 });

@@ -11859,6 +11859,7 @@ def sw_update(browser, base, problems):
 });
 """
     old_sw = re.sub(r"// A page that answers.*?\n\}\);\n", lambda m: old_activate, sw_src, count=1, flags=re.S)
+    old_sw = old_sw.replace("const CACHE_NAME = CACHE_PREFIX + VERSION;", "const CACHE_NAME = VERSION;")
     old_sw = old_sw.replace("c.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' })))", "c.addAll(ASSETS)")
     if "tellOrReload" in old_sw or "new Request(url" in old_sw or "e.data?.type !== 'bazibo-updated'" not in sw0:
         problems.append("sw update: could not build the old version for the test")
@@ -11867,7 +11868,7 @@ def sw_update(browser, base, problems):
     if old_main.count("const deepCode = null;") != 1 or "if (false) {" not in old_main:
         problems.append("sw update: could not build the old page for the test")
     (root / "js" / "main.js").write_text(old_main + "\nwindow.__swBuild = 0;\n")
-    (root / "sw.js").write_text(re.sub(r"const VERSION = '[^']+';", "const VERSION = 'bubbels-smoke-0';", old_sw))
+    (root / "sw.js").write_text(re.sub(r"const VERSION = '[^']+';", "const VERSION = 'bubbels-0000000000';", old_sw))
     port = free_port()
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(Quiet, directory=str(root)))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
