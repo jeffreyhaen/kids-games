@@ -3,6 +3,7 @@
 const ALLOWED = new Set([
   '../games/bubbels/generate.js',
   '../games/dogudoku/generate.js',
+  '../games/pakjes/generate.js',
   '../games/picturedoku/generate.js',
   '../games/slang/generate.js',
   '../games/treintje/generate.js',
@@ -21,7 +22,7 @@ self.onmessage = async (e) => {
     return;
   }
   try {
-    self.postMessage({ id, ok: true, value: mod[fn](...args) });
+    self.postMessage({ id, ok: true, value: await mod[fn](...args) });
   } catch (err) {
     self.postMessage({ id, ok: false, kind: 'run', error: String(err?.message || err) });
   }

@@ -6,7 +6,9 @@ import * as store from '../../js/storage.js';
 import { foldLocked } from '../../js/fold.js';
 import { isFreeOnly } from '../../js/free-only.js';
 import { levelCell, menuHead, menuLine, optionCard } from '../../js/menu.js';
+import { generate, newSeed, randomCard } from '../../js/random.js';
 
+const randomTier = { tier: meta.randomTier };
 const $ = (sel) => document.querySelector(sel);
 const focus = (el) => el?.focus({ preventScroll: true });
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -23,7 +25,7 @@ export function createPakjes(shell) {
   const locked = (level) => meta.isLocked(level, shell.unlock.owned);
   const seenHow = () => store.loadGameOption(meta.id, 'howSeen', {}) || {};
   const tierTitle = (tier) => t(`pakjes.tier.${tier}`);
-  const levelTitle = (level) => t('pakjes.level', { tier: tierTitle(level.tier), n: level.n });
+  const levelTitle = (level) => t(level.random ? 'pakjes.randomLevel' : 'pakjes.level', { tier: tierTitle(level.tier), n: level.n });
   const direction = (dir) => t(`pakjes.${DIRECTIONS[dir]}`);
   const arrowKeys = DIRECTIONS.map((dir) => `Arrow${dir[0].toUpperCase()}${dir.slice(1)}`);
   let game = null;
@@ -33,6 +35,8 @@ export function createPakjes(shell) {
   let request = 0;
   let loadError = false;
   let importAttempts = 0;
+  let lastLayout;
+  let nextRandom;
   const distances = new Map();
   const playing = () => game && !game.done && !document.hidden && on(playScreen) && overlay.hidden;
 
@@ -80,6 +84,12 @@ export function createPakjes(shell) {
           start(level);
         });
         grid.append(b);
+      }
+      if (tier === meta.randomTier) {
+        grid.append(randomCard({
+          t, tap, locked: locked(randomTier), solved: store.loadRandomSolved(meta.id)[tier],
+          onPlay: startRandom, onLocked: offer,
+        }));
       }
       menu.append(grid);
     }
@@ -132,6 +142,45 @@ export function createPakjes(shell) {
       offer();
       return;
     }
+    begin(level, lookup);
+  }
+
+  function prepareRandom() {
+    const job = generate(meta.id, 'randomPuzzle', [newSeed(), lastLayout]).catch(() => {
+      if (nextRandom === job) nextRandom = null;
+      return null;
+    });
+    nextRandom = job;
+    return job;
+  }
+
+  async function startRandom() {
+    if (locked(randomTier)) {
+      offer();
+      return;
+    }
+    const attempt = ++request;
+    loadingFailed(false);
+    showCard('random', {
+      title: t('random.title'), text: t('random.busy'), buttons: [[t('common.cancel'), 'big secondary', closeCard]],
+    }, menu.querySelector('[data-random]'));
+    const puzzle = await (nextRandom || prepareRandom());
+    if (attempt !== request || !on(menuScreen) || card?.kind !== 'random') return;
+    closeCard();
+    if (locked(randomTier)) {
+      offer();
+      return;
+    }
+    if (!puzzle) {
+      loadingFailed(true);
+      return;
+    }
+    lastLayout = puzzle.layout;
+    begin(puzzle.level, (key) => puzzle.distances.get(key));
+    prepareRandom();
+  }
+
+  function begin(level, lookup) {
     game = { level, lookup, state: level.start, history: [], hint: null, back: 0, done: false };
     resume();
   }
@@ -195,10 +244,11 @@ export function createPakjes(shell) {
   }
 
   function leave() {
-    const id = game?.level.id;
+    const level = game?.level;
     if (game?.done) game = null;
     shell.show('pakjes-menu');
-    focus($('#pakjes-continue') || menu.querySelector(`[data-level="${id}"]`) || $('#pakjes-how'));
+    const choice = level?.random ? '[data-random]' : `[data-level="${level?.id}"]`;
+    focus($('#pakjes-continue') || menu.querySelector(choice) || $('#pakjes-how'));
   }
 
   function back() {
@@ -214,12 +264,21 @@ export function createPakjes(shell) {
   function finish() {
     const level = game.level;
     game.done = true;
-    store.recordStars(meta.id, level.id, 3);
+    if (level.random) store.recordRandomSolved(meta.id, level.tier);
+    else store.recordStars(meta.id, level.id, 3);
     render();
     showWin(level);
   }
 
   function showWin(level) {
+    if (level.random) {
+      const buttons = [
+        [t('random.new'), 'big primary', () => { leave(); startRandom(); }],
+        [t('pakjes.levels'), 'big secondary', leave],
+      ];
+      showCard('win', { title: t('pakjes.win'), art: winSvg(), buttons });
+      return;
+    }
     const next = LEVELS[LEVELS.indexOf(level) + 1];
     const more = next && locked(next);
     const again = (entry) => {
@@ -423,8 +482,10 @@ export function createPakjes(shell) {
     if (name === 'pakjes-menu') renderMenu();
   });
   shell.unlock.onChange(() => {
-    if (on(menuScreen)) renderMenu();
-    else if (game && !game.done && on(playScreen) && locked(game.level)) leave();
+    if (on(menuScreen)) {
+      if (card?.kind === 'random' && locked(randomTier)) closeCard();
+      renderMenu();
+    } else if (game && !game.done && on(playScreen) && locked(game.level)) leave();
   });
   shell.onLangChange(() => {
     if (on(menuScreen)) renderMenu();

@@ -14697,6 +14697,11 @@ def pakjes_flow(browser, base, problems):
     tap("#ov-buttons button")
     check(not saved().get("howSeen"), "menu help persisted the first-play flag")
     tap("#pakjes-menu .full-fold > summary")
+    random = menu.locator("[data-random]")
+    check(random.count() == 1 and random.evaluate("el => el.closest('.full-fold') && el.parentElement.previousElementSibling.textContent === 'Pittig'"), "random is not only under locked Pittig")
+    random.tap()
+    check(where(page) == ["pakjes-menu", True] and card_buttons(page)[-1:] == ["Later"], "locked random did not offer full version over menu")
+    tap("#ov-buttons button:last-child")
     locked = menu.locator("[data-level='t2-1']")
     check(not locked.locator(".star.on").count() and saved().get("stars", {}).get("t2-1") == 3, "locked result visible or lost")
     locked.tap()
@@ -14948,6 +14953,67 @@ def pakjes_loading(browser, base, problems):
     ctx.close()
 
 
+def pakjes_random(browser, base, problems):
+    codes = unlock_codes(browser, base)
+    ctx = b2_context(browser, 390, 844, csp=True)
+    ctx.add_init_script(f"window.__baziboUnlockTestKey = {json.dumps(codes['pub'])}")
+    ctx.add_init_script(seeded({"version": 1, "webUnlock": {"code": codes["a"], "activated": True},
+                                "games": {"pakjes": {"howSeen": {"how": True}}}}))
+    ctx.add_init_script("""const randomValues = crypto.getRandomValues.bind(crypto);
+      crypto.getRandomValues = (out) => out instanceof Uint32Array && out.length === 1 ? (out[0] = 5, out) : randomValues(out);""")
+    page, errors, foreign = b2_open(ctx, base)
+    page.wait_for_function("() => !!navigator.serviceWorker.controller")
+    ctx.set_offline(True)
+    page.reload()
+    page.wait_for_selector("html[data-ready='1']")
+    tap = lambda sel: b2_tap(page, sel)
+    check = lambda ok, what: None if ok else problems.append(f"pakjes random: {what}")
+    message = lambda: page.inner_text("#pp-message")
+    random = page.locator("#pakjes-menu [data-random]")
+
+    def walls():
+        tap("#pp-overview")
+        out = [row.split(".")[1] for row in page.locator("#ov-steps li").all_inner_texts()]
+        tap("#ov-buttons button")
+        return out
+
+    tap("#tile-pakjes")
+    check(random.count() == 1 and random.evaluate("el => !el.closest('.full-fold') && el.parentElement.previousElementSibling.textContent === 'Pittig'"), "random is not only under open Pittig")
+    with page.expect_event("worker", predicate=lambda worker: worker.url.endswith("/js/gen-worker.js")):
+        random.tap()
+    page.wait_for_selector("#screen-pakjes.active")
+    check(page.inner_text("#pp-level") == "Pittig · Willekeurig", "random board is not labelled")
+    first_walls = walls()
+    tap("#pp-hint")
+    check(page.locator(".pp-hint-parcel").count() == 1, "no visible hint on a fresh board")
+    page.screenshot(path=str(SHOTS / "pakjes-random-390x844-nl.png"))
+    pakjes_keys(page, "RUL")
+    check("één duw terug" in message(), "one deadlocked push was not counted")
+    pakjes_keys(page, "DDR")
+    check("2 duwen terug" in message(), "two deadlocked pushes were not counted")
+    page.screenshot(path=str(SHOTS / "pakjes-random-recovery-390x844-nl.png"))
+    tap("#pakjes-back")
+    tap("#pakjes-continue")
+    check("2 duwen terug" in message(), "keep playing lost the recovery history")
+    tap("#pp-undo")
+    check("één duw terug" in message(), "undo did not reduce the recovery count")
+    tap("#pp-undo")
+    check(message() == "Je kunt weer verder.", "undo did not recover a solvable state")
+    tap("#pp-restart")
+    pakjes_keys(page, "LURRRRDLDLURRRDLLULLLDDRULURRRRRDLLLULLDDRULURRRR")
+    page.wait_for_selector("#overlay[data-pakjes-card='win']")
+    page.screenshot(path=str(SHOTS / "pakjes-random-win-390x844-nl.png"))
+    tap("#ov-buttons button:first-child")
+    page.wait_for_selector("#screen-pakjes.active")
+    check(walls() != first_walls, "another puzzle reused the same warehouse")
+    page.reload()
+    page.wait_for_selector("html[data-ready='1']")
+    tap("#tile-pakjes")
+    check("1 opgelost" in random.inner_text() and not page.locator("#pakjes-continue").count(), "wrong saved count or unfinished puzzle after reload")
+    b2_end(page, "pakjes random offline", errors, foreign, problems)
+    ctx.close()
+
+
 def main():
     SHOTS.mkdir(exist_ok=True)
     port = free_port()
@@ -15090,6 +15156,7 @@ def main():
             pakjes_flow(browser, base, problems)
             pakjes_layouts(browser, base, problems)
             pakjes_loading(browser, base, problems)
+            pakjes_random(browser, base, problems)
             beweeg_flow(browser, base, problems)
             about_flow(browser, base, problems)
             ios_app(browser, base, problems)
@@ -15135,7 +15202,7 @@ PARTS = {"dammen": (dammen_flow, dammen_layouts), "baghchal": (baghchal_flow, ba
          "kleuren": (kleuren_play, kleuren_delete, kleuren_fits),
          "disco": (disco_flow,), "dj": (dj_flow,), "afval": (afval_flow,), "schenken": (schenken_flow, schenken_lost), "beweeg": (beweeg_flow,),
          "batch2": (disco_flow, dj_flow, afval_flow, schenken_flow),
-         "pakjes": (pakjes_flow, pakjes_layouts, pakjes_loading),
+         "pakjes": (pakjes_flow, pakjes_layouts, pakjes_loading, pakjes_random),
          "about": (about_flow,),
          "ios": (ios_app,),
          "a11y": (a11y,)}

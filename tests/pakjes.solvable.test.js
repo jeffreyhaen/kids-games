@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LEVELS } from '../web/games/pakjes/levels.js';
+import { randomPuzzle } from '../web/games/pakjes/generate.js';
 import { HINTS } from '../web/games/pakjes/hints.js';
 import { chooseHint, delivered, isSolved, parseBoard, pushes, reach, readDistances, stateKey, step, stepsBack, walkPath } from '../web/games/pakjes/rules.js';
-import { generateHints } from '../tools/gen-pakjes.mjs';
+import { distancesFor, generateHints } from '../tools/gen-pakjes.mjs';
 
 const minima = [1, 2, 3, 4, 5, 7, 8, 8, 10, 12, 15, 15, 18, 21, 22, 24, 25, 29];
 const levelFor = (id) => LEVELS.find((level) => level.id === id);
@@ -76,6 +77,60 @@ function play(level, route, state = level.start, history = []) {
   }
   return state;
 }
+
+test('200 generated Tough boards have an exact Tough minimum and finish by following hints', async () => {
+  let previous;
+  for (let seed = 0; seed < 200; seed++) {
+    const { level, distances, layout } = await randomPuzzle(seed, previous);
+    assert.notEqual(layout, previous, `seed ${seed} repeats the previous warehouse`);
+    previous = layout;
+    assert.ok(level.goals.length >= 3 && level.goals.length <= 4, `seed ${seed}`);
+    assert.ok(level.minimum >= 18 && level.minimum <= 29, `seed ${seed}`);
+    assert.equal(shortest(level), level.minimum, `seed ${seed}`);
+    const lookup = (key) => distances.get(key);
+    let state = level.start;
+    for (let remaining = level.minimum; remaining > 0; remaining--) {
+      assert.equal(lookup(stateKey(level, state)), remaining, `seed ${seed}`);
+      const hint = chooseHint(level, state, lookup);
+      assert.ok(hint, `seed ${seed}`);
+      for (const { dir } of walkPath(level, reach(level, state), hint.stand)) {
+        const move = step(level, state, dir);
+        assert.equal(move?.pushed, false, `seed ${seed}`);
+        state = move.state;
+      }
+      assert.equal(state.cart, hint.stand, `seed ${seed}`);
+      const move = step(level, state, hint.dir);
+      assert.equal(move?.pushed, true, `seed ${seed}`);
+      state = move.state;
+    }
+    assert.ok(isSolved(level, state), `seed ${seed}`);
+  }
+});
+
+test('generated help agrees with exhaustive forward play, including deadlocks', async () => {
+  const { level, layout, distances } = await randomPuzzle(5);
+  const repeated = await randomPuzzle(5);
+  assert.deepEqual(repeated.level, level);
+  assert.deepEqual(repeated.distances, distances);
+  assert.notDeepEqual((await randomPuzzle(5, layout)).level.walls, level.walls);
+  const expected = distancesFor(level);
+  const queue = [level.start];
+  const seen = new Set([stateKey(level, level.start)]);
+  let deadlocks = 0;
+  for (const state of queue) {
+    const key = stateKey(level, state);
+    assert.equal(distances.get(key), expected.get(key), `state ${key}`);
+    if (!expected.has(key)) deadlocks++;
+    if (isSolved(level, state)) continue;
+    for (const move of pushes(level, state)) {
+      const next = stateKey(level, move.state);
+      if (seen.has(next)) continue;
+      seen.add(next);
+      queue.push(move.state);
+    }
+  }
+  assert.ok(deadlocks > 0);
+});
 
 test('walls, an open row edge and a second parcel stop a step or push', () => {
   for (const board of ['@$$-..', '@$#.', '-@/$./--', '@$/.#']) {

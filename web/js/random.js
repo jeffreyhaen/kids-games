@@ -15,6 +15,7 @@ export function newSeed() {
 const MODULES = {
   bubbels: '../games/bubbels/generate.js',
   dogudoku: '../games/dogudoku/generate.js',
+  pakjes: '../games/pakjes/generate.js',
   picturedoku: '../games/picturedoku/generate.js',
   slang: '../games/slang/generate.js',
   treintje: '../games/treintje/generate.js',
