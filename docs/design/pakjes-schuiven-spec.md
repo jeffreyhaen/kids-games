@@ -1,6 +1,6 @@
 # Pakjes schuiven / Parcel Push — implementatiespecificatie v1
 
-**Status:** geïmplementeerd; zie de [spelpagina](../games/pakjes.md). Deze specificatie bewaart de ontwerpafspraken en de bronborden van v1. De latere uitbreiding met willekeurige Pittig-borden staat op de spelpagina.
+**Status:** geïmplementeerd; zie de [spelpagina](../games/pakjes.md). Deze specificatie bewaart de ontwerpafspraken en de bronborden van v1. De latere uitbreidingen met willekeurige Pittig-borden en de postbode in plaats van het karretje staan op de spelpagina.
 
 ## 1. Wat je speelt
 

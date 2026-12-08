@@ -1,7 +1,7 @@
 import { meta } from './meta.js';
 import { LEVELS, TIERS } from './levels.js';
 import { DIRECTIONS, chooseHint, delivered, isSolved, neighborKind, reach, readDistances, stateKey, step, stepsBack, walkPath } from './rules.js';
-import { arrowSvg, boardSvg, howSvg, tileSvg, winSvg } from './art.js';
+import { arrowSvg, boardSvg, howSvg, slideStep, tileSvg, winSvg } from './art.js';
 import * as store from '../../js/storage.js';
 import { foldLocked } from '../../js/fold.js';
 import { isFreeOnly } from '../../js/free-only.js';
@@ -20,6 +20,7 @@ export function createPakjes(shell) {
   const playScreen = $('#screen-pakjes');
   const menuScreen = $('#screen-pakjes-menu');
   const board = $('#pp-board');
+  const art = $('#pp-art');
   const overlay = $('#overlay');
   const on = (el) => el.classList.contains('active');
   const locked = (level) => meta.isLocked(level, shell.unlock.owned);
@@ -304,9 +305,10 @@ export function createPakjes(shell) {
     const before = game.state;
     const moved = step(game.level, before, dir);
     if (!moved) return;
-    game.state = moved.state;
+    game.state = { ...moved.state, facing: dir };
     if (!moved.pushed) {
       render();
+      slideStep(art, game.level, before, game.state, false);
       return;
     }
     const { level } = game;
@@ -318,6 +320,7 @@ export function createPakjes(shell) {
     }
     settle();
     render(delivered(level, game.state) > delivered(level, before) ? 'delivered' : 'pushed');
+    slideStep(art, level, before, game.state, true);
   }
 
   function undo() {
@@ -358,8 +361,8 @@ export function createPakjes(shell) {
     render();
   }
 
-  function cartWhere(level, state) {
-    return t('pakjes.cart', { row: Math.floor(state.cart / level.width) + 1, col: state.cart % level.width + 1 });
+  function postmanWhere(level, state) {
+    return t('pakjes.position', { row: Math.floor(state.cart / level.width) + 1, col: state.cart % level.width + 1 });
   }
 
   function overview() {
@@ -376,7 +379,7 @@ export function createPakjes(shell) {
       });
     });
     showCard('overview', {
-      title: t('pakjes.overview'), text: cartWhere(level, state), steps,
+      title: t('pakjes.overview'), text: postmanWhere(level, state), steps,
       buttons: [[t('common.ok'), 'big primary', closeCard]],
     }, $('#pp-overview'));
   }
@@ -387,8 +390,8 @@ export function createPakjes(shell) {
     const path = hint ? walkPath(level, reach(level, state), hint.stand) : [];
     const neighbors = DIRECTIONS.map((_, dir) => t('pakjes.neighbor', { dir: direction(dir), kind: t(`pakjes.${neighborKind(level, state, dir)}`) }));
     setText($('#pp-level'), levelTitle(level));
-    setText($('#pp-description'), t('pakjes.describe', { cart: cartWhere(level, state), count, neighbors: neighbors.join(' ') }));
-    $('#pp-art').innerHTML = boardSvg(level, state, hint, path);
+    setText($('#pp-description'), t('pakjes.describe', { position: postmanWhere(level, state), count, neighbors: neighbors.join(' ') }));
+    art.innerHTML = boardSvg(level, state, hint, path);
     const undoButton = $('#pp-undo');
     undoButton.setAttribute('aria-disabled', String(!game.history.length || done));
     undoButton.classList.toggle('pp-recover', back > 0);
@@ -403,6 +406,7 @@ export function createPakjes(shell) {
     const id = swipe?.id;
     swipe = null;
     arrowTap = null;
+    art.getAnimations?.({ subtree: true }).forEach((animation) => animation.cancel());
     if (id !== undefined && board.hasPointerCapture(id)) board.releasePointerCapture(id);
   }
 
