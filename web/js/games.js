@@ -38,6 +38,7 @@ import { meta as disco } from '../games/disco/meta.js';
 import { meta as dj } from '../games/dj/meta.js';
 import { meta as afval } from '../games/afval/meta.js';
 import { meta as schenken } from '../games/schenken/meta.js';
+import { meta as pakjes } from '../games/pakjes/meta.js';
 import { meta as beweeg } from '../games/beweeg/meta.js';
 
 // The sections of the home screen, in order: by audience (Bazibo 2.0, v2-proposal.md, phase 2):
@@ -64,6 +65,7 @@ export const GAMES = [
   { ...treintje, status: 'ready' },
   { ...mollen, status: 'ready' },
   { ...schenken, status: 'ready' },
+  { ...pakjes, status: 'ready' },
   { ...vier, status: 'ready' },
   { ...dammen, status: 'ready' },
   { ...baghchal, status: 'ready' },

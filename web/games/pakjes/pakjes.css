@@ -1,0 +1,131 @@
+.pp-levels + .menu-head { margin-top: var(--bz-space-4); }
+#pakjes-menu > .option-card { margin-bottom: var(--bz-space-2); }
+#pp-load-error { color: var(--bz-ink); }
+#pp-load-error:empty { margin: 0; }
+
+.pp-stage {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  flex: 1;
+  min-height: 0;
+  gap: var(--bz-space-2);
+  padding: var(--bz-space-1) var(--bz-space-3) var(--bz-space-4);
+}
+.pp-floor {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+  container-type: size;
+}
+#pp-board {
+  width: min(100cqw, calc(100cqh * var(--pp-w) / var(--pp-h)), calc(64px * var(--pp-w)));
+  aspect-ratio: var(--pp-w) / var(--pp-h);
+  outline: 2px solid #8a7f68;
+  border-radius: var(--bz-radius-s);
+  background: #e9dac0;
+  box-shadow: var(--bz-edge-s) #b7a58a;
+  touch-action: none;
+}
+#pp-board:focus-visible { outline: 3px solid var(--bz-focus); outline-offset: 3px; }
+#pp-art { width: 100%; height: 100%; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.pp-board-art { display: block; width: 100%; height: 100%; }
+.pp-description {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pp-panel {
+  width: min(100%, 400px);
+  align-self: center;
+  justify-self: center;
+  display: grid;
+  gap: var(--bz-space-2);
+}
+.pp-status {
+  display: grid;
+  grid-template-rows: auto minmax(2.3em, auto);
+  gap: 2px;
+  text-align: center;
+  line-height: 1.15;
+  font-weight: var(--bz-weight-head);
+}
+#pp-count { color: var(--bz-group-ink); }
+.pp-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--bz-space-2);
+  justify-items: stretch;
+}
+.pp-directions, .pp-tools, .pp-extras { display: grid; gap: var(--bz-space-2); }
+.pp-directions {
+  grid-template-columns: repeat(3, var(--bz-target));
+  grid-template-areas: '. up .' 'left down right';
+}
+.pp-directions [data-dir='up'] { grid-area: up; }
+.pp-directions [data-dir='left'] { grid-area: left; }
+.pp-directions [data-dir='down'] { grid-area: down; }
+.pp-directions [data-dir='right'] { grid-area: right; }
+.pp-tools { grid-template-columns: minmax(0, 1fr); }
+.pp-extras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pp-panel .btn {
+  min-height: var(--bz-target);
+  padding: var(--bz-space-1);
+  border: 2px solid transparent;
+  border-radius: var(--bz-radius-m);
+  font-weight: var(--bz-weight-head);
+  line-height: 1.1;
+}
+.pp-directions .btn { touch-action: none; }
+.pp-panel .btn[aria-disabled='true'] {
+  color: var(--bz-ink-quiet);
+  background: var(--bz-brand-tint);
+  box-shadow: var(--bz-edge-s) var(--bz-brand-edge);
+  cursor: default;
+  transform: none;
+}
+.pp-panel .pp-recover {
+  border: 3px dashed var(--bz-group-ink);
+  color: var(--bz-group-ink);
+  background: var(--bz-group-tint);
+}
+.pp-card-art { display: block; width: min(250px, 100%); }
+.option-art .pp-card-art { width: 100%; }
+.pp-win-art { width: 80px; }
+[data-pakjes-card='overview'] .card { display: flex; flex-direction: column; }
+[data-pakjes-card='overview'] .ov-buttons { flex: none; }
+[data-pakjes-card='overview'] #ov-steps {
+  min-height: 0;
+  padding: 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+[data-pakjes-card='overview'] #ov-steps:focus-visible { outline: 2px solid var(--bz-focus); outline-offset: -2px; }
+
+@media (min-height: 670px) and (orientation: portrait) {
+  .pp-stage { padding-bottom: var(--bz-space-6); }
+}
+@media (orientation: landscape) {
+  .pp-stage {
+    grid-template-columns: minmax(0, 1fr) clamp(248px, 44vw, 360px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--bz-space-4);
+    width: min(100%, 1000px);
+    align-self: center;
+  }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  #screen-pakjes .bar { padding-top: var(--bz-space-1); padding-bottom: var(--bz-space-1); }
+  .pp-stage { padding-bottom: var(--bz-space-3); }
+  [data-pakjes-card] .card { padding: 14px 16px; }
+  [data-pakjes-card] .card h2 { font-size: var(--bz-text-xl); }
+  [data-pakjes-card] .card p { margin-bottom: var(--bz-space-2); }
+  [data-pakjes-card] .ov-buttons { gap: var(--bz-space-3); }
+  [data-pakjes-card] .ov-buttons .btn.big { min-height: var(--bz-target); font-size: var(--bz-text-l); }
+  .pp-win-art { width: 50px; }
+}

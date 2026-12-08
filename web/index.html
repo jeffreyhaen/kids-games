@@ -100,6 +100,7 @@
   <link rel="stylesheet" href="games/dj/dj.css">
   <link rel="stylesheet" href="games/afval/afval.css">
   <link rel="stylesheet" href="games/schenken/schenken.css">
+  <link rel="stylesheet" href="games/pakjes/pakjes.css">
   <link rel="stylesheet" href="games/beweeg/beweeg.css">
 </head>
 <body>
@@ -1621,6 +1622,56 @@
           <div id="sk-table" class="sk-table" aria-hidden="true"></div>
         </div>
         <div id="sk-board"><div id="sk-glasses" class="sk-glasses" role="group"></div></div>
+      </div>
+    </section>
+
+    <section id="screen-pakjes-menu" class="screen" data-i18n-aria="games.pakjes" aria-label="Pakjes schuiven">
+      <header class="bar">
+        <button id="pakjes-menu-back" class="btn icon" type="button" data-i18n-aria="common.back" aria-label="Terug">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <h2 data-i18n="games.pakjes">Pakjes schuiven</h2>
+        <span class="bar-spacer"></span>
+      </header>
+      <div class="levels-scroll"><div id="pakjes-menu" class="menu"></div></div>
+    </section>
+    <section id="screen-pakjes" class="screen" data-i18n-aria="games.pakjes" aria-label="Pakjes schuiven">
+      <header class="bar">
+        <button id="pakjes-back" class="btn icon" type="button" data-i18n-aria="common.back" aria-label="Terug">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="bar-title">
+          <h2 data-i18n="games.pakjes">Pakjes schuiven</h2>
+          <p id="pp-level" class="bar-sub"></p>
+        </div>
+        <span class="bar-spacer"></span>
+      </header>
+      <div class="pp-stage">
+        <div class="pp-floor">
+          <div id="pp-board" role="group" tabindex="0" data-i18n-aria="pakjes.board" aria-label="Magazijnbord" aria-describedby="pp-description">
+            <div id="pp-art" aria-hidden="true"></div>
+          </div>
+          <div id="pp-description" class="pp-description"></div>
+        </div>
+        <div class="pp-panel">
+          <div class="pp-status" aria-live="polite" aria-atomic="true"><span id="pp-count"></span><span id="pp-message"></span></div>
+          <div class="pp-controls">
+            <div id="pp-directions" class="pp-directions" role="group" data-i18n-aria="pakjes.controlsLabel" aria-label="Richtingen">
+              <button class="btn secondary" type="button" data-dir="up" data-i18n-aria="pakjes.up" aria-label="Omhoog"></button>
+              <button class="btn secondary" type="button" data-dir="right" data-i18n-aria="pakjes.right" aria-label="Naar rechts"></button>
+              <button class="btn secondary" type="button" data-dir="down" data-i18n-aria="pakjes.down" aria-label="Omlaag"></button>
+              <button class="btn secondary" type="button" data-dir="left" data-i18n-aria="pakjes.left" aria-label="Naar links"></button>
+            </div>
+            <div class="pp-tools">
+              <button id="pp-hint" class="btn secondary" type="button" data-i18n="pakjes.hint">Hint</button>
+              <button id="pp-undo" class="btn secondary" type="button" data-i18n="pakjes.undo" aria-disabled="true">Duw terug</button>
+            </div>
+          </div>
+          <div class="pp-extras">
+            <button id="pp-restart" class="btn secondary" type="button" data-i18n="pakjes.restart">Opnieuw</button>
+            <button id="pp-overview" class="btn secondary" type="button" data-i18n="pakjes.overview">Bordoverzicht</button>
+          </div>
+        </div>
       </div>
     </section>
 

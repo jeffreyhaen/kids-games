@@ -17,6 +17,7 @@
     "letters": "every round has its answer among the tiles",
     "memory": "every board and theme: every card has its pair",
     "mollen": "every garden can be cleared without guessing",
+    "pakjes": "every fixed board played in its exact minimum pushes, with real steps and pushes through the game rules",
     "picturedoku": "every puzzle in puzzles.json and every random puzzle has exactly one solution",
     "piano": "every song can be played to the end on the keys of its level",
     "schenken": "every level and every random seed can be poured to the end, and from any position the undo count leads back to a way through",

@@ -46,6 +46,7 @@ row in the README's games table.
 - [Kralenketting / Bead Patterns](games/kralen.md) (`kralen`)
 - [Afval sorteren / Sort the Rubbish](games/afval.md) (`afval`)
 - [Limonade / Lemonade](games/schenken.md) (`schenken`)
+- [Pakjes schuiven / Parcel Push](games/pakjes.md) (`pakjes`)
 
 ## How-to guides
 
@@ -86,6 +87,7 @@ row in the README's games table.
 - [Bazibo 2.0 proposal](design/v2-proposal.md): the design proposal that followed from the audit.
 - [Vier op een rij on two phones](design/coop-qr-webrtc.md): the co-op spike, WebRTC over QR codes
   (hidden behind `?test&coop`).
+- [Pakjes schuiven implementation spec](design/pakjes-schuiven-spec.md): design for the fixed warehouse boards, hints and deadlock recovery (Dutch).
 - [Token sketch](design/tokens-sketch.css), the logo sketches
   ([a](design/logo-a-refine.svg), [b](design/logo-b-symbol.svg), [c](design/logo-c-wordmark.svg)),
   the [trust row](design/trust-row.svg), the [store mock-up](design/store-v2-mockup.png) and the

@@ -125,6 +125,9 @@ import { tileSvg as afvalTileSvg } from '../games/afval/art.js';
 import '../games/schenken/strings.js';
 import { createSchenken } from '../games/schenken/schenken.js';
 import { tileSvg as schenkenTileSvg } from '../games/schenken/art.js';
+import '../games/pakjes/strings.js';
+import { createPakjes } from '../games/pakjes/pakjes.js';
+import { tileSvg as pakjesTileSvg } from '../games/pakjes/art.js';
 import '../games/beweeg/strings.js';
 import { createBeweeg } from '../games/beweeg/beweeg.js';
 import { tileSvg as beweegTileSvg } from '../games/beweeg/art.js';
@@ -612,6 +615,7 @@ function drawBatch2Tiles() {
   $('#tile-dj .tile-art').innerHTML = djTileSvg();
   $('#tile-afval .tile-art').innerHTML = afvalTileSvg();
   $('#tile-schenken .tile-art').innerHTML = schenkenTileSvg();
+  $('#tile-pakjes .tile-art').innerHTML = pakjesTileSvg();
   $('#tile-beweeg .tile-art').innerHTML = beweegTileSvg();
 }
 
@@ -1407,7 +1411,7 @@ async function boot() {
       tap,
     });
   }
-  for (const [id, make] of [['afval', createAfval], ['schenken', createSchenken]]) {
+  for (const [id, make] of [['afval', createAfval], ['schenken', createSchenken], ['pakjes', createPakjes]]) {
     games[id] = make({
       t,
       show,
@@ -1466,7 +1470,7 @@ async function boot() {
   drawBatch2Tiles();
   // a Dogudoku, Picturedoku or Slangetje load error is explained when the game is opened
   // (Vier op een rij has nothing to load)
-  const [ok] = await Promise.all([games.bubbels.init(), games.dogudoku.init(), games.picturedoku.init(), games.memory.init(), games.legpuzzel.init(), games.vier.init(), games.dammen.init(), games.baghchal.init(), games.schaak.init(), games.ganzen.init(), games.pachisi.init(), games.kwartet.init(), games.slang.init(), games.kleuren.init(), games.tekenen.init(), games.klok.init(), games.letters.init(), games.doolhof.init(), games.verstop.init(), games.treintje.init(), games.kangoeroe.init(), games.keuken.init(), games.kermis.init(), games.kralen.init(), games.sps.init(), games.mollen.init(), games.blokken.init(), games.winkel.init(), games.kaart.init(), games.piano.init(), games.drums.init(), games.papegaai.init(), games.disco.init(), games.dj.init(), games.afval.init(), games.schenken.init(), games.beweeg.init(), fontReady()]);
+  const [ok] = await Promise.all([games.bubbels.init(), games.dogudoku.init(), games.picturedoku.init(), games.memory.init(), games.legpuzzel.init(), games.vier.init(), games.dammen.init(), games.baghchal.init(), games.schaak.init(), games.ganzen.init(), games.pachisi.init(), games.kwartet.init(), games.slang.init(), games.kleuren.init(), games.tekenen.init(), games.klok.init(), games.letters.init(), games.doolhof.init(), games.verstop.init(), games.treintje.init(), games.kangoeroe.init(), games.keuken.init(), games.kermis.init(), games.kralen.init(), games.sps.init(), games.mollen.init(), games.blokken.init(), games.winkel.init(), games.kaart.init(), games.piano.init(), games.drums.init(), games.papegaai.init(), games.disco.init(), games.dj.init(), games.afval.init(), games.schenken.init(), games.pakjes.init(), games.beweeg.init(), fontReady()]);
   if (!ok) return;
   // test and debug hook (only with ?test in the address)
   if (new URLSearchParams(location.search).has('test')) {
@@ -1593,6 +1597,8 @@ function onBack() {
   else if (action === 'blokken-menu') games.blokken.leave();
   else if (action === 'afval-menu') games.afval.leave();
   else if (action === 'schenken-menu') games.schenken.leave();
+  else if (action === 'pakjes-back') games.pakjes.back();
+  else if (action === 'pakjes-menu-back') games.pakjes.backMenu();
   else if (action === 'beweeg-menu') games.beweeg.leave();
   else if (action === 'doolhof-menu') games.doolhof.leave();
   else if (action === 'doolhof-menu-back') games.doolhof.menuBack();

@@ -35,7 +35,7 @@ import sys
 import threading
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -14657,6 +14657,297 @@ def a11y(browser, base, problems):
     print(f"a11y: {len(found)} screens checked with axe-core {AXE_VERSION}, {total} violation(s) of any impact")
 
 
+def pakjes_pick(page, level):
+    b2_tap(page, f"#pakjes-menu [data-level='{level}']")
+    page.wait_for_selector("#screen-pakjes.active")
+
+
+def pakjes_keys(page, route):
+    page.locator("#pp-board").focus()
+    for char in route:
+        page.keyboard.press(dict(U="ArrowUp", R="ArrowRight", D="ArrowDown", L="ArrowLeft")[char])
+
+
+def pakjes_swipe(page, cdp, dx, dy, cancel=False):
+    r = page.locator("#pp-board").bounding_box()
+    x, y = r["x"] + r["width"] / 2, r["y"] + r["height"] / 2
+    pi_touch(cdp, "touchStart", [dict(x=x, y=y)])
+    for ratio in (.35, .7, 1):
+        pi_touch(cdp, "touchMove", [dict(x=x + dx * ratio, y=y + dy * ratio)])
+    pi_touch(cdp, "touchCancel" if cancel else "touchEnd", [])
+
+
+def pakjes_flow(browser, base, problems):
+    ctx = b2_context(browser, 390, 844, csp=True)
+    ctx.add_init_script(OWNED_APP.replace('owned: () => true', 'owned: () => false'))
+    ctx.add_init_script(seeded({"version": 1, "games": {"pakjes": {"stars": {"t2-1": 3}}}}))
+    page, errors, foreign = b2_open(ctx, base)
+    cdp = ctx.new_cdp_session(page)
+    tap = lambda sel: b2_tap(page, sel)
+    label = lambda: page.inner_text("#pp-description")
+    message = lambda: page.inner_text("#pp-message")
+    saved = lambda: page.evaluate("JSON.parse(localStorage.getItem('bubbels.save'))?.games?.pakjes || {}")
+    check = lambda ok, what: None if ok else problems.append(f"pakjes: {what}")
+    tile = page.locator("#tile-pakjes")
+    check(tile.evaluate("el => el.closest('.tile-group').dataset.group") == "puzzles", "tile is outside Puzzles")
+    tile.tap()
+    menu = page.locator("#pakjes-menu")
+    check(menu.locator(".next").count() == 1 and menu.locator(".next").get_attribute("data-level") == "t1-1", "not exactly t1-1 marked next")
+    tap("#pakjes-how")
+    tap("#ov-buttons button")
+    check(not saved().get("howSeen"), "menu help persisted the first-play flag")
+    tap("#pakjes-menu .full-fold > summary")
+    locked = menu.locator("[data-level='t2-1']")
+    check(not locked.locator(".star.on").count() and saved().get("stars", {}).get("t2-1") == 3, "locked result visible or lost")
+    locked.tap()
+    check(where(page) == ["pakjes-menu", True] and card_buttons(page)[-1:] == ["Later"], "locked board did not offer full version over menu")
+    tap("#ov-buttons button:last-child")
+    pakjes_pick(page, "t1-1")
+    page.wait_for_selector("#overlay:not([hidden])")
+    check(page.inner_text("#ov-title") == "Zo speel je", "first-play intro missing")
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("Escape")
+    check(where(page) == ["pakjes-menu", False] and not saved().get("howSeen"), "back from intro did not leave without marking it")
+    tap("#pakjes-continue")
+    check(where(page) == ["pakjes", True] and "rij 2, kolom 2" in label(), "intro or starting cart not restored")
+    tap("#ov-buttons button")
+    check(saved().get("howSeen") == {"how": True}, "intro acknowledgement not persisted")
+    check(page.locator("#pp-board").evaluate("el => document.activeElement === el"), "intro did not focus the board")
+    page.screenshot(path=str(SHOTS / "pakjes-calm-390x844.png"))
+    pakjes_swipe(page, cdp, 56, 1)
+    page.wait_for_selector("#overlay[data-pakjes-card='win']")
+    check(card_buttons(page) == ["Volgende", "Nog eens", "Levels"] and message() == "Alles bezorgd!", "touch win card skipped or incomplete")
+    page.screenshot(path=str(SHOTS / "pakjes-win-390x844.png"))
+    page.reload()
+    page.wait_for_selector("html[data-ready='1']")
+    tap("#tile-pakjes")
+    check(menu.locator("[data-level='t1-1'] .star.on").count() == 3 and not menu.locator("#pakjes-continue").count(), "reload lost stars or kept unfinished board")
+    pakjes_pick(page, "t1-2")
+    start = label()
+    pakjes_swipe(page, cdp, -62, 0, cancel=True)
+    check(label() == start, "cancelled touch moved the cart")
+    tap("#pp-board")
+    check(label() == start, "a tap on the board moved the cart")
+    pakjes_swipe(page, cdp, -90, 2)
+    check("rij 4, kolom 2" in label(), "long swipe did not take exactly one step")
+    tap("#pp-directions [data-dir='up']")
+    check("rij 3, kolom 2" in label(), "first real arrow tap after swipe did not work")
+    tap("#pp-directions [data-dir='down']")
+    page.locator("#pp-directions [data-dir='up']").focus()
+    page.keyboard.down("Enter")
+    page.keyboard.down("Enter")
+    page.keyboard.up("Enter")
+    check("rij 3, kolom 2" in label(), "holding Enter on a direction button did not make exactly one step")
+    tap("#pp-restart")
+    check(label() == start and where(page) == ["pakjes", False], "walk-only restart did not reset immediately")
+    pakjes_keys(page, "L")
+    tap("#pp-hint")
+    stand = page.locator(".pp-hint-stand").get_attribute("transform")
+    check(message() == "Ga naar rechts om achter het pakje te komen." and all(page.locator(sel).count() == 1 for sel in
+          (".pp-hint-parcel", ".pp-hint-stand", ".pp-hint-path")), "hint does not show all three markers or its shortest walk")
+    page.locator("#pp-hint").focus()
+    page.keyboard.press("ArrowUp")
+    check("rij 4, kolom 2" in label(), "arrow was captured on the Hint button")
+    page.locator("#pp-board").focus()
+    page.keyboard.down("ArrowUp")
+    page.keyboard.down("ArrowUp")
+    page.keyboard.up("ArrowUp")
+    check("rij 3, kolom 2" in label() and "Ga omlaag" in message() and page.locator(".pp-hint-stand").get_attribute("transform") == stand,
+          "held key stepped twice or hint picked a different push after walking")
+    pakjes_keys(page, "URD")
+    check("één duw terug" in message() and not page.locator(".pp-hint-parcel").count(), "first deadlock missed or hint not cleared")
+    tap("#pp-hint")
+    check("één duw terug" in message() and not page.locator(".pp-hint-parcel").count(), "Hint suggested a push in a deadlock")
+    pakjes_keys(page, "LDR")
+    check("2 duwen terug" in message() and page.locator("#pp-undo.pp-recover").count(), "second dead push did not increment recovery")
+    pakjes_keys(page, "R")
+    check("2 duwen terug" in message(), "blocked movement cleared recovery")
+    page.screenshot(path=str(SHOTS / "pakjes-recovery-390x844.png"))
+    stuck = label()
+    tap("#pakjes-back")
+    tap("#pakjes-menu-back")
+    tap("#tile-pakjes")
+    tap("#pakjes-continue")
+    check(label() == stuck and "2 duwen terug" in message(), "leaving to Home lost the board or recovery")
+    tap("#pp-restart")
+    check(page.locator(":focus").inner_text() == "Annuleren", "restart did not focus Cancel first")
+    tap("#ov-buttons button")
+    check(label() == stuck and page.locator(":focus").get_attribute("id") == "pp-restart", "cancel changed board or did not return focus")
+    tap("#pp-undo")
+    check("één duw terug" in message() and "rij 4, kolom 2" in label(), "one undo should restore one push and its cart")
+    tap("#pp-undo")
+    check(message() == "Je kunt weer verder." and "rij 2, kolom 3" in label() and page.get_attribute("#pp-undo", "aria-disabled") == "true",
+          "second undo did not recover the precise snapshot")
+    tap("#pp-overview")
+    check(page.inner_text("#ov-title") == "Bordoverzicht" and "Pakjes: 3" in page.locator("#ov-steps li").nth(2).inner_text(), "overview missing restored parcel")
+    page.keyboard.press("Escape")
+    check(where(page) == ["pakjes", False] and page.locator(":focus").get_attribute("id") == "pp-overview", "back from overview left the puzzle or lost focus")
+    pakjes_keys(page, "D")
+    tap("#pp-restart")
+    tap("#ov-buttons button:last-child")
+    check(label() == start and not message() and page.get_attribute("#pp-undo", "aria-disabled") == "true", "confirmed restart kept history or recovery")
+    pakjes_keys(page, "ULUR")
+    page.wait_for_selector("#overlay[data-pakjes-card='win']")
+    tap("#ov-buttons button:last-child")
+    pakjes_pick(page, "t1-6")
+    pakjes_keys(page, "UUURRDRDDLRUUULLLDDRRDRULURDLLLDRR")
+    page.wait_for_selector("#overlay[data-pakjes-card='win']")
+    check(card_buttons(page)[0] == "Meer puzzels" and saved().get("stars", {}).get("t1-6") == 3, "last free level did not save before the offer")
+    tap("#ov-buttons button")
+    check(where(page) == ["pakjes-menu", True] and card_buttons(page)[-1:] == ["Later"], "More puzzles opened the offer over the wrong screen")
+    tap("#ov-buttons button:last-child")
+    check(not menu.locator("#pakjes-continue").count(), "won level appeared as paused")
+    b2_end(page, "pakjes flow", errors, foreign, problems)
+    ctx.close()
+
+
+def pakjes_layouts(browser, base, problems):
+    axe = axe_source()
+    found = {}
+    for w, h, lang in [(320, 568, "nl"), (390, 844, "en"), (568, 320, "nl"), (844, 390, "nl"), (768, 1024, "nl"), (1280, 800, "en")]:
+        ctx = b2_context(browser, w, h, lang, csp=True)
+        ctx.add_init_script(OWNED_APP + "\nwindow.Capacitor.Plugins.App = {addListener: (_, fn) => window.androidBack = fn};")
+        page, errors, foreign = b2_open(ctx, base)
+        page.emulate_media(reduced_motion="reduce")
+        label = f"pakjes {w}x{h} {lang}"
+        audit = lang == "en" and w == 390
+        if audit:
+            axe_check(page, "home", axe, found)
+        b2_tap(page, "#tile-pakjes")
+        page.wait_for_selector("#pakjes-menu [data-level='t3-6']:not(.locked)")
+        if audit:
+            axe_check(page, "pakjes-menu-en", axe, found)
+        pakjes_pick(page, "t3-6")
+        b2_tap(page, "#ov-buttons button")
+        if audit:
+            axe_check(page, "pakjes-play-en", axe, found)
+        page.screenshot(path=str(SHOTS / f"pakjes-tough-{w}x{h}-{lang}.png"))
+        pakjes_keys(page, "DLLLLLUURULUR")
+        if not page.locator("#pp-undo.pp-recover").count() or not re.search(r"\b2 (duwen|pushes)\b", page.inner_text("#pp-message")):
+            problems.append(f"{label}: recovery count missing with reduced motion")
+        b2_targets(page, "#screen-pakjes button", label, problems)
+        b2_targets(page, "#pakjes-back", label, problems, least=60)
+        cells, rectangles, spill = page.evaluate("""() => {
+          const box = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+          const cells = [...document.querySelectorAll('.pp-cell')].map(box);
+          const rects = [...document.querySelectorAll('#pp-board,.pp-status,#screen-pakjes button')].map(box);
+          const status = document.querySelector('#pp-message');
+          return [cells, rects, status.scrollWidth > status.clientWidth];
+        }""")
+        visible = lambda a: a[0] >= -.5 and a[1] >= -.5 and a[2] <= w + .5 and a[3] <= h + .5
+        overlap = lambda a, b: min(a[2], b[2]) - max(a[0], b[0]) > .5 and min(a[3], b[3]) - max(a[1], b[1]) > .5
+        if len(cells) != 48 or any(not visible(r) or min(r[2] - r[0], r[3] - r[1]) < 29.9 for r in cells):
+            problems.append(f"{label}: the 8×6 cells are not all visible and at least 30 px")
+        if spill or any(not visible(r) for r in rectangles) or any(overlap(a, b) for i, a in enumerate(rectangles) for b in rectangles[i + 1:]):
+            problems.append(f"{label}: the board, status or controls spill or overlap")
+        b2_tap(page, "#pp-overview")
+        dialog = page.locator("#overlay .card")
+        if not visible(dialog.evaluate("el => { const r = el.getBoundingClientRect(); return [r.left,r.top,r.right,r.bottom]; }")) or page.locator("#ov-steps li").count() != 6:
+            problems.append(f"{label}: long overview does not fit in the dialog")
+        page.screenshot(path=str(SHOTS / f"pakjes-overview-{w}x{h}-{lang}.png"))
+        b2_targets(page, "#overlay:not([hidden]) button", label, problems)
+        if (w, h) == (568, 320):
+            rows = page.locator("#ov-steps")
+            rows.focus()
+            page.keyboard.press("End")
+            expect(rows.locator("li").last).to_be_in_viewport(ratio=.5)
+        page.evaluate("window.androidBack()")
+        if where(page) != ["pakjes", False] or page.locator(":focus").get_attribute("id") != "pp-overview":
+            problems.append(f"{label}: Android Back did not close the overview and return focus")
+        page.evaluate("window.androidBack()")
+        if where(page) != ["pakjes-menu", False] or not page.locator("#pakjes-continue").count():
+            problems.append(f"{label}: Android Back did not pause the game")
+        if w == 1280:
+            pakjes_pick(page, "t3-6")
+            pakjes_keys(page, "DLDLULLLUURDLDRRRRRURRDDLUUURULDLLLUULLDDDLDRRRRRRURDUULLLLULULDDDLDRRRR")
+            expected = ["Play again", "Levels"]
+        else:
+            pakjes_pick(page, "t1-1")
+            pakjes_keys(page, "R")
+            expected = ["Next", "Play again", "Levels"] if lang == "en" else ["Volgende", "Nog eens", "Levels"]
+        page.wait_for_selector("#overlay[data-pakjes-card='win']")
+        if card_buttons(page) != expected:
+            problems.append(f"{label}: win buttons {card_buttons(page)} instead of {expected}")
+        b2_targets(page, "#overlay:not([hidden]) button", label, problems)
+        page.evaluate("window.androidBack()")
+        if where(page) != ["pakjes-menu", False] or page.locator("#pakjes-continue").count():
+            problems.append(f"{label}: Android Back from a win kept an unfinished board")
+        b2_end(page, label, errors, foreign, problems)
+        ctx.close()
+    inherited = found.pop("home")
+    game_violations = 0
+    for name, violations in found.items():
+        new = [v for v in violations if v not in inherited]
+        game_violations += len(new)
+        if new:
+            problems.append(f"axe {name}: {new}")
+    print(f"pakjes: axe on {len(found)} screens, {game_violations} game-specific violations; shared home findings: {[v['id'] for v in inherited]}")
+
+
+def pakjes_loading(browser, base, problems):
+    ctx = browser.new_context(locale="en-GB", service_workers="block")
+    page = ctx.new_page()
+    held = []
+    page.route(re.compile(r"/games/pakjes/hints\.js(?:\?|$)"), lambda route: held.append(route))
+    page.goto(base)
+    page.wait_for_selector("html[data-ready='1']")
+    page.click("#tile-pakjes")
+    if held:
+        problems.append("pakjes: lazy data requested before a level was chosen")
+    with page.expect_request(re.compile(r"/games/pakjes/hints\.js(?:\?|$)")):
+        page.click("#pakjes-menu [data-level='t1-1']")
+    held.pop().fulfill(status=404, body="Unavailable")
+    page.wait_for_selector("#pp-load-error:not(:empty)")
+    if where(page) != ["pakjes-menu", False] or "Try again" not in page.inner_text("#pp-load-error"):
+        problems.append("pakjes: failed data load left the menu or did not ask for a retry")
+    with page.expect_request(re.compile(r"/games/pakjes/hints\.js\?")):
+        page.click("#pakjes-menu [data-level='t1-1']")
+    page.click("#pakjes-menu [data-level='t1-2']")
+    held.pop().continue_()
+    page.wait_for_selector("#overlay[data-pakjes-card='intro']")
+    if page.inner_text("#pp-level") != "Easy · Level 2":
+        problems.append("pakjes: retry opened an earlier board instead of the latest choice")
+    page.reload()
+    page.wait_for_selector("html[data-ready='1']")
+    page.click("#tile-pakjes")
+    with page.expect_request(re.compile(r"/games/pakjes/hints\.js(?:\?|$)")):
+        page.click("#pakjes-menu [data-level='t1-1']")
+    page.click("#pakjes-menu-back")
+    page.click("#tile-pakjes")
+    held.pop().continue_()
+    page.wait_for_load_state("networkidle")
+    if where(page) != ["pakjes-menu", False]:
+        problems.append("pakjes: stale lazy load opened a board after leaving its menu")
+    ctx.close()
+
+    ctx = b2_context(browser, 390, 844, csp=True)
+    page, errors, foreign = b2_open(ctx, base)
+    cached = page.evaluate("""() => Promise.race([
+      (async () => {
+        await navigator.serviceWorker.ready;
+        if (!navigator.serviceWorker.controller) {
+          await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+        }
+        return !!(await caches.match(new URL('games/pakjes/hints.js', location.href)));
+      })(),
+      new Promise(resolve => setTimeout(() => resolve(false), 8000))
+    ])""")
+    if not cached:
+        problems.append("pakjes: level data not available in the offline cache")
+        ctx.close()
+        return
+    ctx.set_offline(True)
+    page.reload()
+    page.wait_for_selector("html[data-ready='1']")
+    b2_tap(page, "#tile-pakjes")
+    pakjes_pick(page, "t1-1")
+    b2_tap(page, "#ov-buttons button")
+    b2_tap(page, "#pp-directions [data-dir='right']")
+    page.wait_for_selector("#overlay[data-pakjes-card='win']")
+    b2_end(page, "pakjes offline", errors, foreign, problems)
+    ctx.close()
+
+
 def main():
     SHOTS.mkdir(exist_ok=True)
     port = free_port()
@@ -14796,6 +15087,9 @@ def main():
             afval_flow(browser, base, problems)
             schenken_flow(browser, base, problems)
             schenken_lost(browser, base, problems)
+            pakjes_flow(browser, base, problems)
+            pakjes_layouts(browser, base, problems)
+            pakjes_loading(browser, base, problems)
             beweeg_flow(browser, base, problems)
             about_flow(browser, base, problems)
             ios_app(browser, base, problems)
@@ -14841,6 +15135,7 @@ PARTS = {"dammen": (dammen_flow, dammen_layouts), "baghchal": (baghchal_flow, ba
          "kleuren": (kleuren_play, kleuren_delete, kleuren_fits),
          "disco": (disco_flow,), "dj": (dj_flow,), "afval": (afval_flow,), "schenken": (schenken_flow, schenken_lost), "beweeg": (beweeg_flow,),
          "batch2": (disco_flow, dj_flow, afval_flow, schenken_flow),
+         "pakjes": (pakjes_flow, pakjes_layouts, pakjes_loading),
          "about": (about_flow,),
          "ios": (ios_app,),
          "a11y": (a11y,)}

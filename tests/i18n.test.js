@@ -63,6 +63,9 @@ import '../web/games/dj/strings.js';
 import { TRACK_IDS as DJ_TRACKS } from '../web/games/dj/mix.js';
 import '../web/games/afval/strings.js';
 import { ITEM_IDS as AFVAL_ITEMS, BIN_IDS as AFVAL_BINS, TIER_IDS as AFVAL_TIERS } from '../web/games/afval/items.js';
+import '../web/games/pakjes/strings.js';
+import { TIERS as PAKJES_TIERS } from '../web/games/pakjes/levels.js';
+import { DIRECTIONS as PAKJES_DIRS } from '../web/games/pakjes/rules.js';
 import '../web/games/schenken/strings.js';
 import { TIER_IDS as SCHENKEN_TIERS } from '../web/games/schenken/rules.js';
 import { FLAVOURS as SCHENKEN_FLAVOURS } from '../web/games/schenken/art.js';
@@ -249,6 +252,8 @@ test('every key used in index.html and in the code exists', () => {
   for (const id of AFVAL_ITEMS) used.add(`afval.item.${id}`).add(`afval.why.${id}`);
   for (const id of AFVAL_BINS) used.add(`afval.bin.${id}`).add(`afval.not.${id}`);
   for (const n of [1, 2, 3]) used.add(`afval.win${n}`).add(`schenken.win${n}`);
+  for (const tier of PAKJES_TIERS) used.add(`pakjes.tier.${tier}`);
+  for (const key of [...PAKJES_DIRS, 'wall', 'free', 'parcel', 'blocked', 'pushed', 'delivered', 'recovered', 'stuckOne', 'stuckMany', 'filled', 'empty', 'next', 'more']) used.add(`pakjes.${key}`);
   for (const id of SCHENKEN_TIERS) used.add(`schenken.tier.${id}`);
   for (const f of SCHENKEN_FLAVOURS) used.add(`schenken.flavour.${f.id}`);
   for (const w of ['full', 'colour', 'done']) used.add(`schenken.why.${w}`);
